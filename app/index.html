@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Offcut video editor</title>
+<meta name="claude:search" content="A full video editor that runs in the browser, in the style of CapCut or iMovie. Import videos, photos and music, then trim, split and arrange them on a multi-track timeline, with captions made from speech, transitions, filters, green screen, keyframes and speed ramps. Exports a finished MP4. Dark graphite workspace with a preview above a colourful timeline.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Caveat:wght@400;700&family=DM+Serif+Display&family=Lobster&family=Montserrat:ital,wght@0,400;0,800;1,400;1,800&family=Oswald:wght@400;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400;0,800;1,400;1,800&family=Poppins:ital,wght@0,400;0,800;1,400;1,800&family=Press+Start+2P&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header id="top">
+  <button id="projbtn" class="proj" type="button" aria-haspopup="menu"></button>
+  <input id="pname" aria-label="Project name" maxlength="80" spellcheck="false">
+  <span id="saved" class="note" role="status"></span>
+  <span class="grow"></span>
+  <button id="shape" class="btn" type="button" aria-haspopup="menu"></button>
+  <button id="help" class="ib" type="button" aria-label="Help and shortcuts" title="Help and shortcuts"></button>
+  <claude-share></claude-share>
+  <button id="export" class="btn main" type="button">Export</button>
+</header>
+<main id="work">
+  <nav id="rail" role="tablist" aria-label="Tools" aria-orientation="vertical"></nav>
+  <section id="panel" aria-live="off"></section>
+  <section id="stage">
+    <div id="view"><canvas id="cv"></canvas><div id="over"></div><div id="empty"></div></div>
+    <div id="transport"></div>
+  </section>
+  <aside id="insp" aria-label="Settings for the selected clip"></aside>
+</main>
+<div id="split" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0"></div>
+<footer id="time">
+  <div id="tools" role="toolbar" aria-label="Edit"></div>
+  <div id="tlwrap"><div id="headsbox"><div id="heads"></div></div><div id="tlbox" tabindex="0" aria-label="Timeline"><div id="tlspace"><canvas id="tl"></canvas></div></div></div>
+</footer>
+<div id="toast" role="status"></div><div id="tip"></div><div id="dropall">Drop to add to your project</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

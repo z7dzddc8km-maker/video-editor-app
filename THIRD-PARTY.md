@@ -1,0 +1,16 @@
+# Open-source work used in Offcut
+
+Licence texts are in `app/licenses/`.
+
+| Work | Used for | Licence |
+| --- | --- | --- |
+| [Mediabunny](https://github.com/Vanilagy/mediabunny) | Reading and writing video files | MPL-2.0 |
+| [@mediabunny/aac-encoder](https://github.com/Vanilagy/mediabunny) | AAC sound where the browser has no encoder. Contains FFmpeg's AAC encoder | MPL-2.0, FFmpeg LGPL-2.1 |
+| [gl-transitions](https://github.com/gl-transitions/gl-transitions) | Transition shaders, by their individual authors | MIT |
+| [Transformers.js](https://github.com/huggingface/transformers.js) | Running the speech model | Apache-2.0 |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | Running the speech model | MIT |
+| [Whisper base](https://huggingface.co/openai/whisper-base), [ONNX build](https://huggingface.co/onnx-community/whisper-base_timestamped) | Speech to text | Apache-2.0 (code MIT) |
+| [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) and its selfie segmenter | Cutting people out of the background | Apache-2.0 |
+| [Lucide](https://github.com/lucide-icons/lucide) | Icons | ISC |
+
+The only change to the libraries is one import path in `app/lib/aac-encoder.min.mjs`, so that it loads the local Mediabunny file.
