@@ -5,12 +5,12 @@ import { TRANSITIONS, transition, LOOKS, EFFECTS, process, luts } from './fx.js'
 import { SHAPES, shapePath } from './render.js';
 import { canvas, dropMedia, importFile } from './media.js';
 import { MUSIC, SOUNDS, preview, stopPreview } from './music.js';
-import { seek, audioCtx, redraw } from './player.js';
+import { seek, audioCtx, redraw, pause } from './player.js';
 import { setDragging } from './timeline.js';
 import * as A from './actions.js';
 import * as C from './captions.js';
 import { slider, toggle } from './inspector.js';
-import { store, keepMedia } from './storage.js';
+import { store, keepMedia, saveNow } from './storage.js';
 import { save } from './export.js';
 import { sampleClips } from './sample.js';
 
@@ -39,13 +39,34 @@ function audioP() {
   const row = (x, music) => { const b = h('button', { class: 'ib', 'aria-label': 'Listen to ' + x.name, onclick: async () => { audioCtx(); b.disabled = true; try { const a = await preview(x.id); el.querySelectorAll('.pl').forEach(q => { q.replaceChildren(icon('play')); q.classList.remove('pl'); }); if (a) { b.classList.add('pl'); b.replaceChildren(icon('pause')); a.onended = a.onpause = () => { b.classList.remove('pl'); b.replaceChildren(icon('play')); }; } } finally { b.disabled = false; } } }, icon('play')); return h('div', { class: 'item' }, b, h('div', {}, h('b', {}, x.name), x.note && h('small', {}, x.note)), btn('Add ' + x.name, 'plus', () => { stopPreview(); A.addSound(x.id, music && !P().clips.some(c => c.kind === 'audio') ? 0 : S.time); }, { bare: true, class: 'ib' })); };
   return [h('h2', {}, 'Sound'), h('div', { class: 'stack' }, btn('Record your voice', 'mic', recordVoice, { class: 'btn main wide' }), btn('Add a sound file', 'folder', async () => { const f = await pickFiles('audio/*,video/*,.m4a,.mp3,.wav', true); if (f.length) A.addFiles(f); }, { class: 'btn wide' })), h('h3', {}, 'Music'), h('p', { class: 'note' }, 'Made by this editor, free to use anywhere. It gets quieter when someone talks.'), MUSIC.map(m => row(m, true)), h('h3', {}, 'Sound effects'), SOUNDS.map(s => row(s))];
 }
+let recording = false;
 export async function recordVoice() {
-  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { return toast(e.name === 'NotFoundError' ? 'No microphone found.' : 'The microphone is blocked here. Allow it for this page, then try again.', null, 6000); }
-  const at = S.time, mime = ['audio/webm;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)), rec = new MediaRecorder(st, { mimeType: mime }), parts = []; let t0, keep = true; rec.ondataavailable = e => parts.push(e.data);
-  const ac = audioCtx(), an = ac.createAnalyser(), src = ac.createMediaStreamSource(st), buf = new Float32Array(512); src.connect(an); const bar = h('i'), tm = h('p', { style: { 'font-size': '34px', 'font-weight': 650, 'font-variant-numeric': 'tabular-nums' } }, '0:00');
-  const d = modal('Recording your voice', [tm, h('div', { class: 'bar' }, bar), h('p', { class: 'note' }, 'Your video plays silently while you talk. Press Stop when you are done.'), h('div', { class: 'acts' }, btn('Throw away', 'trash', () => { keep = false; rec.stop(); }), btn('Stop and add', 'check', () => rec.stop(), { class: 'btn main' }))], { sticky: true, class: 'busy' });
-  const tick = () => { if (rec.state !== 'recording') return; an.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v)); bar.style.width = Math.min(100, p * 160) + '%'; const s = (performance.now() - t0) / 1000; tm.textContent = fmt(s, 0); seekQuiet(at + s); requestAnimationFrame(tick); }; const seekQuiet = t => { S.time = Math.min(t, Math.max(duration(), at)); emit('time'); redraw(); };
-  rec.onstop = async () => { st.getTracks().forEach(t => t.stop()); src.disconnect(); d.close(); if (!keep) return; try { const n = [...media.values()].filter(m => m.voice).length + 1, m = await importFile(new Blob(parts, { type: mime.split(';')[0] }), { name: 'Voiceover ' + n, voice: true, linked: true }); keepMedia(m); S.time = at; A.addMedia(m); toast('Voiceover added.'); } catch (e) { toast('The recording didn’t come through. Try again.'); } }; rec.start(250); t0 = performance.now(); tick();
+  if (recording) return; recording = true; pause(); let st, wait;
+  try {
+    // Allowing the microphone can reload the page, so save first and pick up here afterwards.
+    await saveNow(); await store.put('kv', Date.now(), 'mic').catch(() => {}); let gone = false; const slow = setTimeout(() => { wait = modal('Waiting for your microphone', [h('p', {}, 'If a question appears, choose Allow. The page may reload once. Your work is saved.'), h('div', { class: 'acts' }, btn('Cancel', null, () => { gone = true; wait.close(); recording = false; }))], { sticky: true, class: 'busy' }); }, 600);
+    try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } finally { clearTimeout(slow); wait?.close(); }
+    store.del('kv', 'mic').catch(() => {}); if (gone) return st.getTracks().forEach(t => t.stop());
+  } catch (e) { console.warn('microphone', e); store.put('kv', Date.now(), 'mic').catch(() => {}); setTimeout(() => { recording = false; noMic(e); }, 1200); return; }
+  try { capture(st); } catch (e) { console.error(e); st.getTracks().forEach(t => t.stop()); recording = false; document.querySelector('dialog.rec')?.close(); noMic(e); }
+}
+/** The microphone can't be used here: say why, and give a way that does work. */
+function noMic(e) {
+  const none = e?.name === 'NotFoundError', d = modal(none ? 'No microphone found' : 'This window can’t use your microphone', [h('p', {}, none ? 'Plug in a microphone or headset, then try again.' : e?.name === 'NotReadableError' ? 'Another program is using it. Close that program, then try again.' : 'The Claude desktop app and some browsers don’t let this page listen. Open the same link in Chrome or Edge and choose Allow when it asks.'), h('p', {}, 'Or record with Sound Recorder on Windows, or any voice recorder, and add the file here.'), h('div', { class: 'acts' }, btn('Try again', 'mic', () => { d.close(); recordVoice(); }), btn('Add a recording', 'folder', async () => { const f = await pickFiles('audio/*,.m4a,.mp3,.wav'); if (f.length) { d.close(); A.addFiles(f); } }, { class: 'btn main' }))]);
+}
+function capture(st) {
+  const at = S.time, mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)), rec = new MediaRecorder(st, mime ? { mimeType: mime } : {}), parts = []; let t0 = performance.now(), keep = true, over = false, ac; rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+  const bar = h('i'), tm = h('p', { style: { 'font-size': '34px', 'font-weight': 650, 'font-variant-numeric': 'tabular-nums' } }, '0:00'); let level = () => 0;
+  try { ac = new AudioContext(); const an = ac.createAnalyser(), buf = new Float32Array(512); ac.createMediaStreamSource(st).connect(an); level = () => { an.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v)); return p; }; } catch (e) { console.warn('meter', e); } // only the level bar needs this
+  const stop = () => { if (rec.state !== 'inactive') rec.stop(); else finish(); };
+  const d = modal('Recording your voice', [tm, h('div', { class: 'bar' }, bar), h('p', { class: 'note' }, 'Your video plays silently while you talk. Press Stop when you are done.'), h('div', { class: 'acts' }, btn('Throw away', 'trash', () => { keep = false; stop(); }), btn('Stop and add', 'check', stop, { class: 'btn main' }))], { sticky: true, class: 'busy rec', onclose: () => { if (!over) stop(); } });
+  const tick = () => { if (over || rec.state !== 'recording') return; bar.style.width = Math.min(100, level() * 160) + '%'; const s = (performance.now() - t0) / 1000; tm.textContent = fmt(s, 0); S.time = Math.min(at + s, Math.max(duration(), at)); emit('time'); redraw(); requestAnimationFrame(tick); };
+  async function finish() {
+    if (over) return; over = true; recording = false; st.getTracks().forEach(t => t.stop()); ac?.close().catch(() => {}); d.close(); seek(at); if (!keep) return;
+    try { if (!parts.length) throw new Error('empty'); const n = [...media.values()].filter(m => /^Voiceover /.test(m.name)).length + 1, m = await importFile(new Blob(parts, { type: (rec.mimeType || mime || 'audio/webm').split(';')[0] }), { name: 'Voiceover ' + n, voice: true, linked: true }); keepMedia(m); A.addMedia(m, at); toast('Voiceover added.'); }
+    catch (e) { console.error(e); toast('The recording came through empty. Check which microphone Windows is using, then try again.', null, 8000); }
+  }
+  rec.onstop = finish; rec.onerror = finish; st.getAudioTracks()[0].onended = stop; rec.start(250); tick();
 }
 
 const face = (t, bg) => { const s = t.t; return h('span', { class: 'face', style: { background: bg || '#4a4f57', 'font-family': `"${s.font}"`, 'font-weight': s.bold ? 800 : 400, 'font-style': s.italic ? 'italic' : 'normal', color: s.color || '#fff', 'font-size': Math.min(s.box ? 19 : 27, 300 / Math.max(8, (s.str || t.name).length)) + 'px', 'text-transform': s.caps ? 'uppercase' : 'none', '-webkit-text-stroke': s.stroke ? `2px ${s.stroke}` : 0, 'paint-order': 'stroke fill', 'line-height': 1.1, padding: '4px' } }, h('span', { style: s.box ? { background: s.box, padding: '2px 7px', 'border-radius': '4px', 'white-space': 'nowrap' } : {} }, s.str || t.name)); };
