@@ -1,7 +1,9 @@
 // Built-in music and sound effects. Every sound is made here from scratch, so it is free to use anywhere.
 const SR = 48000, hz = n => 440 * Math.pow(2, (n - 69) / 12);
-export const MUSIC = [{ id: 'sunny', name: 'Sunny side', note: 'Upbeat and bright', bpm: 112 }, { id: 'late', name: 'Late bus', note: 'Slow, warm lo-fi', bpm: 78 }, { id: 'wide', name: 'Wide open', note: 'Calm and spacious', bpm: 70 }, { id: 'drive', name: 'Night drive', note: 'Pulsing synths', bpm: 104 }, { id: 'count', name: 'Countdown', note: 'Tense build', bpm: 126 }];
-export const SOUNDS = [['whoosh', 'Whoosh'], ['swish', 'Fast swish'], ['pop', 'Pop'], ['click', 'Click'], ['ding', 'Ding'], ['boom', 'Boom'], ['riser', 'Riser'], ['shutter', 'Camera'], ['coin', 'Coin'], ['error', 'Wrong'], ['tada', 'Ta-da'], ['heart', 'Heartbeat'], ['scratch', 'Record scratch'], ['rain', 'Rain'], ['wind', 'Wind'], ['waves', 'Ocean waves']].map(([id, name]) => ({ id, name }));
+import { on, emit } from './state.js';
+import { SONGS, EFFECTS } from './library.js';
+export const MUSIC = [{ id: 'sunny', name: 'Sunny side', note: 'Upbeat and bright', mood: 'Happy', bpm: 112 }, { id: 'late', name: 'Late bus', note: 'Slow, warm lo-fi', mood: 'Chill', bpm: 78 }, { id: 'wide', name: 'Wide open', note: 'Calm and spacious', mood: 'Calm', bpm: 70 }, { id: 'drive', name: 'Night drive', note: 'Pulsing synths', mood: 'Electronic', bpm: 104 }, { id: 'count', name: 'Countdown', note: 'Tense build', mood: 'Dramatic', bpm: 126 }];
+export const SOUNDS = [['whoosh', 'Whoosh', 'Whooshes'], ['swish', 'Fast swish', 'Whooshes'], ['pop', 'Pop', 'Pops and clicks'], ['click', 'Click', 'Pops and clicks'], ['ding', 'Ding', 'Dings and alerts'], ['boom', 'Boom', 'Hits and booms'], ['riser', 'Riser', 'Build-ups'], ['shutter', 'Camera', 'Pops and clicks'], ['coin', 'Coin', 'Money and wins'], ['error', 'Wrong', 'Dings and alerts'], ['tada', 'Ta-da', 'Money and wins'], ['heart', 'Heartbeat', 'Funny and cartoon'], ['scratch', 'Record scratch', 'Funny and cartoon'], ['rain', 'Rain', 'Nature and places'], ['wind', 'Wind', 'Nature and places'], ['waves', 'Ocean waves', 'Nature and places']].map(([id, name, group]) => ({ id, name, group }));
 function kit(dur) {
   const ac = new OfflineAudioContext(2, Math.ceil(dur * SR), SR), out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 4; const mg = ac.createGain(); mg.gain.value = .8; out.connect(mg); mg.connect(ac.destination);
   const nb = ac.createBuffer(1, SR * 2, SR), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -45,6 +47,30 @@ function sound(id) {
 }
 export function wav(buf) { const n = buf.length, c = Math.min(2, buf.numberOfChannels), v = new DataView(new ArrayBuffer(44 + n * c * 2)), w = (o, s) => [...s].forEach((x, i) => v.setUint8(o + i, x.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + n * c * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, c, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * c * 2, true); v.setUint16(32, c * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * c * 2, true); const d = Array.from({ length: c }, (_, i) => buf.getChannelData(i)); for (let i = 0, o = 44; i < n; i++) for (let k = 0; k < c; k++, o += 2) v.setInt16(o, Math.max(-1, Math.min(1, d[k][i])) * 32767, true); return new Blob([v], { type: 'audio/wav' }); }
 const memo = {}; const get = (id, dur) => (memo[id + (dur || '')] ||= (MUSIC.some(m => m.id === id) ? song(id, dur || 60) : sound(id)).then(wav));
-export const makeSound = get;
-let au; export async function preview(id) { if (au?.id === id && !au.paused) { au.pause(); return false; } au?.pause(); const b = await get(id, MUSIC.some(m => m.id === id) ? 60 : 0); au = new Audio(URL.createObjectURL(b)); au.id = id; au.volume = .8; au.onended = () => {}; await au.play(); return au; }
-export const stopPreview = () => au?.pause();
+
+// The recorded library: songs are one file each, effects travel together in one small pack
+const pull = async f => { let r; try { r = await fetch(new URL('../sounds/' + f, import.meta.url)); } catch { /* offline */ } if (!r?.ok) throw new Error('Couldn’t load that sound. Check your connection and try again.'); return r; };
+const once = f => { let p; return () => (p ||= f().catch(e => { p = null; throw e; })); };
+const pack = once(async () => (await pull('effects.json')).json()), songFiles = {};
+const effect = async id => { const b = atob((await pack())[id]), u = Uint8Array.from(b, c => c.charCodeAt(0)); const a = await new OfflineAudioContext(2, SR, SR).decodeAudioData(u.buffer), ch = Array.from({ length: a.numberOfChannels }, (_, i) => a.getChannelData(i));
+  let pk = 0; for (const d of ch) for (const v of d) pk = Math.max(pk, Math.abs(v)); if (pk < .4) for (const d of ch) for (let i = 0; i < d.length; i++) d[i] *= .4 / pk; return wav(a); };
+const songFile = m => (songFiles[m.id] ||= once(async () => new Blob([await (await pull(m.file)).arrayBuffer()], { type: 'audio/mpeg' })))();
+
+export const ALL_MUSIC = [...SONGS, ...MUSIC], ALL_SOUNDS = [...EFFECTS, ...SOUNDS];
+export function makeSound(id, dur) { const m = SONGS.find(s => s.id === id); return m ? songFile(m) : EFFECTS.some(s => s.id === id) ? (memo[id] ||= effect(id).catch(e => { delete memo[id]; throw e; })) : get(id, dur); }
+
+// Previews: one at a time, and they end by themselves. `now` tells the Sound panel what to show.
+const LENGTH = 20, FADE = 1.5; let au = null, tick = 0, turn = 0, now = null;
+export const previewing = () => now;
+const tell = v => { now = v; emit('preview', v); };
+export function stopPreview() { turn++; clearInterval(tick); if (au) { au.pause(); URL.revokeObjectURL(au.src); au = null; } if (now) tell(null); }
+export async function preview(id) {
+  stopPreview(); const me = turn; tell({ id, state: 'loading' });
+  try {
+    const b = await makeSound(id, MUSIC.some(m => m.id === id) ? 60 : undefined); if (me !== turn) return;
+    const a = au = new Audio(URL.createObjectURL(b)); a.volume = .8; a.onended = () => au === a && stopPreview();
+    await a.play(); if (me !== turn) return; const len = Math.min(LENGTH, isFinite(a.duration) ? a.duration : LENGTH); tell({ id, state: 'playing', left: len });
+    tick = setInterval(() => { const left = len - a.currentTime; if (left <= .05) return stopPreview(); if (len === LENGTH) a.volume = .8 * Math.min(1, left / FADE); tell({ id, state: 'playing', left }); }, 100);
+  } catch (e) { if (me === turn) { stopPreview(); throw e; } }
+}
+on('play', stopPreview); addEventListener('dialog', stopPreview);

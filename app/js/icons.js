@@ -54,4 +54,5 @@ person:"<circle cx=\"12\" cy=\"8\" r=\"5\" /> <path d=\"M20 21a8 8 0 0 0-16 0\" 
 trimL:"<path d=\"M3 19V5\" /> <path d=\"m13 6-6 6 6 6\" /> <path d=\"M7 12h14\" />",
 trimR:"<path d=\"M17 12H3\" /> <path d=\"m11 18 6-6-6-6\" /> <path d=\"M21 5v14\" />",
 chev:"<path d=\"m6 9 6 6 6-6\" />",
+  "stop": '<rect width="12" height="12" x="6" y="6" rx="1.5" fill="currentColor"/>',
 };

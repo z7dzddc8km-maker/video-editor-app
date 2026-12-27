@@ -11,6 +11,7 @@ export const btn = (label, ic, onclick, o = {}) => h('button', { type: 'button',
 let tt; export function toast(msg, act, ms = 4200) { const t = $('#toast'); t.replaceChildren(h('span', {}, msg), act ? h('button', { onclick: () => { t.classList.remove('on'); act.fn(); } }, act.label) : ''); t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 /** Sticky boxes ignore Escape. The key press is stopped too, because a second Escape would close the box anyway. */
 export function modal(title, body, o = {}) {
+  dispatchEvent(new Event('dialog'));
   const d = h('dialog', { class: 'modal ' + (o.class || ''), 'aria-label': title }, h('header', {}, h('h2', {}, title), h('button', { class: 'ib', 'aria-label': 'Close', onclick: () => d.close() }, icon('x'))), h('div', { class: 'mbody' }, body));
   d.addEventListener('close', () => { d.remove(); o.onclose?.(); }); d.addEventListener('pointerdown', e => { if (e.target === d && !o.sticky) d.close(); }); d.addEventListener('cancel', e => { if (o.sticky) e.preventDefault(); }); if (o.sticky) d.addEventListener('keydown', e => { if (e.key === 'Escape') e.preventDefault(); }); document.body.append(d); d.showModal(); return d;
 }

@@ -29,7 +29,8 @@ onmessage = async ({ data: { audio, language, translate } }) => {
       const seg = audio.subarray(at, to); let e = 0; for (let i = 0; i < seg.length; i += 16) e += seg[i] * seg[i];
       if (Math.sqrt(e / (seg.length / 16)) > .0015) {
         const r = await asr(seg, { return_timestamps: 'word', language, task: translate ? 'translate' : 'transcribe', no_repeat_ngram_size: 6 });
-        const words = (r.chunks || []).map(c => ({ w: c.text.trim(), t: c.timestamp[0], e: c.timestamp[1] ?? c.timestamp[0] + .3 })).filter(w => w.w && !/^[\[(♪].*[\])♪]?$/.test(w.w)).map(w => ({ ...w, t: at / SR + w.t, e: at / SR + Math.max(w.e, w.t + .08) }));
+        const bits = []; for (const c of r.chunks || []) { const q = bits.at(-1); if (q && /^['’-]\S/.test(c.text)) { q.text += c.text; q.timestamp = [q.timestamp[0], c.timestamp[1] ?? q.timestamp[1]]; } else bits.push({ ...c }); } // j + 'aime is one word
+        const words = bits.map(c => ({ w: c.text.trim(), t: c.timestamp[0], e: c.timestamp[1] ?? c.timestamp[0] + .3 })).filter(w => w.w && !/^[\[(♪].*[\])♪]?$/.test(w.w)).map(w => ({ ...w, t: at / SR + w.t, e: at / SR + Math.max(w.e, w.t + .08) }));
         postMessage({ words });
       }
       at = to; postMessage({ progress: at / audio.length });

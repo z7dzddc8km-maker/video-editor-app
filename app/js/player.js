@@ -47,6 +47,7 @@ function tick() {
 export function seek(t) { S.time = clamp(t, 0, Math.max(duration(), 0)); dirty = true; if (player.playing) restart(); emit('time'); }
 export function audioCtx() { ac ||= new AudioContext({ sampleRate: SR, latencyHint: 'interactive' }); if (ac.state === 'suspended') ac.resume(); return ac; }
 export async function play() {
+  emit('play');
   if (player.playing || !duration()) return; if (S.time >= duration() - .02) S.time = 0;
   audioCtx(); player.playing = true; emit('play'); start();
 }

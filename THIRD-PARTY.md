@@ -13,5 +13,7 @@ Licence texts are in `app/licenses/`.
 | [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) and its selfie segmenter | Cutting people out of the background | Apache-2.0 |
 | [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet), using the WebAssembly build from [@workadventure/noise-suppression](https://github.com/workadventure/noise-suppression) | AI voice cleaner | MIT or Apache-2.0, build MIT |
 | [Lucide](https://github.com/lucide-icons/lucide) | Icons | ISC |
+| [Alvana Audio](https://github.com/seyedpouramir/alvana-audio) | The 36 songs, by HoliznaCC0, and part of the sound effects, by Kenney, rubberduck, artisticdude and others. Shortened and re-encoded | CC0 1.0 |
+| [SFX Kit](https://github.com/wyzowl/sfx-kit) by Wyzowl | The rest of the recorded sound effects. Re-encoded | CC0 1.0 |
 
 The only change to the libraries is one import path in `app/lib/aac-encoder.min.mjs`, so that it loads the local Mediabunny file.
