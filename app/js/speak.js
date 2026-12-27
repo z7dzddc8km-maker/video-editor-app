@@ -17,7 +17,7 @@ function wav(x, rate) { const b = new DataView(new ArrayBuffer(44 + x.length * 2
 /** Text to a WAV file. */
 export async function say({ text, voice, speed, lang }) {
   const key = JSON.stringify([text, voice, speed, lang]); if (last?.key === key) return last.blob; const l = lines(text); if (!l.length) throw new Error('Type something for the voice to say first.');
-  let drop; const B = busy('Making the voice', 'Getting the AI voices ready (about 90 MB the first time)…', () => drop());
+  let drop; const B = busy('Making the voice', 'Getting the AI voices ready (about 75 MB the first time)…', () => drop());
   try { const got = await new Promise((res, rej) => { drop = () => { worker?.terminate(); worker = null; rej(new DOMException('Stopped', 'AbortError')); }; worker ||= new Worker(new URL('../ai/speak-worker.js', import.meta.url), { type: 'module' }); const out = []; worker.onerror = e => { worker = null; rej(new Error('The AI voices couldn’t start in this browser. ' + (e.message || ''))); };
     worker.onmessage = ({ data: d }) => { if (d.error) { worker.terminate(); worker = null; rej(new Error('The AI voice failed: ' + d.error)); } if (d.load && !d.ready) B.set(d.load * .4); if (d.ready) B.set(.45, 'Speaking…'); if (d.x) { out.push(d); B.set(.45 + .55 * out.length / l.length); } if (d.done) res(out); }; worker.postMessage({ lines: l, voice, speed, lang }); });
     const rate = got[0].rate, gap = Math.round(rate * .12), x = new Float32Array(got.reduce((n, g) => n + g.x.length + gap, 0)); let at = 0; for (const g of got) { x.set(g.x, at); at += g.x.length + gap; } last = { key, blob: wav(x, rate) }; return last.blob;

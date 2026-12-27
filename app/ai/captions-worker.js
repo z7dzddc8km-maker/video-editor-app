@@ -1,15 +1,16 @@
 // Speech to text with OpenAI's Whisper (base), through Transformers.js. Nothing leaves this computer.
 import { pipeline, env } from './transformers.min.js';
+import { unpack, fetchFile } from './unpack.js';
 const here = new URL('./', import.meta.url).href;
 env.allowRemoteModels = false; env.allowLocalModels = true; env.localModelPath = here + 'model/'; env.useBrowserCache = false; env.useWasmCache = false;
-env.backends.onnx.wasm.wasmPaths = { mjs: here + 'ort-wasm-simd-threaded.asyncify.mjs', wasm: here + 'ort-wasm-simd-threaded.asyncify.wasm' }; env.backends.onnx.wasm.numThreads = 1; env.backends.onnx.wasm.proxy = false;
+env.backends.onnx.wasm.wasmPaths = { mjs: here + 'ort-wasm-simd-threaded.asyncify.mjs' }; env.backends.onnx.wasm.numThreads = 1; env.backends.onnx.wasm.proxy = false;
 
-let meta; const TOTAL = 103e6; let got = 0;
+let meta; const TOTAL = 68e6; let got = 0;
 async function pull(name) {
   const r = await fetch(here + name); if (!r.ok) throw new Error('Couldn’t load the speech model (' + r.status + ').');
   const rd = r.body.getReader(), bits = []; for (;;) { const { value, done } = await rd.read(); if (done) break; bits.push(value); got += value.length; postMessage({ load: Math.min(1, got / TOTAL) }); }
-  const j = JSON.parse(await new Blob(bits).text()); if (!j.data) return j;
-  return Uint8Array.fromBase64 ? Uint8Array.fromBase64(j.data) : Uint8Array.from(atob(j.data), c => c.charCodeAt(0));
+  const j = JSON.parse(await new Blob(bits).text()); if (!j.data && !j.gz) return j;
+  return unpack(j);
 }
 env.useCustomCache = true;
 env.customCache = { async match(req) { const u = String(req?.url || req); meta ||= await pull('whisper-text.json');
@@ -19,6 +20,7 @@ env.customCache = { async match(req) { const u = String(req?.url || req); meta |
 let asr;
 onmessage = async ({ data: { audio, language, translate } }) => {
   try {
+    env.backends.onnx.wasm.wasmBinary ||= (await fetchFile(here + 'ort-wasm.json')).buffer;
     asr ||= await pipeline('automatic-speech-recognition', 'whisper', { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm' });
     postMessage({ load: 1 });
     // One 28 s window at a time, cut at the quietest nearby moment, so progress can be shown

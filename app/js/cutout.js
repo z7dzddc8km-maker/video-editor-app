@@ -5,8 +5,8 @@ export async function loadCutout() {
   if (seg) return seg;
   return (loading ||= (async () => {
     const base = new URL('../ai/', import.meta.url).href;
-    const [{ ImageSegmenter }, model] = await Promise.all([import('../ai/vision_bundle.js'), fetch(base + 'selfie-model.json').then(r => r.json())]);
-    const bytes = Uint8Array.from(atob(model.data), c => c.charCodeAt(0)), files = { wasmLoaderPath: base + 'vision_wasm_internal.js', wasmBinaryPath: base + 'vision_wasm_internal.wasm' };
+    const [{ ImageSegmenter }, { fetchFile }] = await Promise.all([import('../ai/vision_bundle.js'), import('../ai/unpack.js')]), [wasm, bytes] = await Promise.all([fetchFile(base + 'vision-wasm.json'), fetchFile(base + 'selfie-model.json')]);
+    const files = { wasmLoaderPath: base + 'vision_wasm_internal.js', wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })) };
     const mk = delegate => ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetBuffer: bytes.slice(), delegate }, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true });
     try { seg = await mk('GPU'); } catch { seg = await mk('CPU'); } return seg;
   })().catch(e => { loading = null; throw e; }));
