@@ -30,6 +30,7 @@ There is no build step. `app/js` is plain JavaScript modules.
 | `js/media.js` | Opens files, thumbnails, waveforms, light copies |
 | `js/render.js`, `js/fx.js`, `js/transitions.js` | Draws each frame: text, colour, effects, masks, transitions |
 | `js/audio.js`, `js/music.js` | Sound mixing, noise removal, beats, built-in music and effects, previews |
+| `js/guide.js` | The four first-time tips |
 | `js/library.js`, `sounds/` | The recorded songs and sound effects. Written by `tools/sounds.mjs`, which holds the list |
 | `js/voice.js`, `ai/voice-worker.js` | AI voice cleaner |
 | `js/captions.js`, `js/cutout.js`, `js/vision.js` | Captions, background removal, steadying and tracking |

@@ -8,7 +8,10 @@ export function h(tag, props = {}, ...kids) {
 }
 export function icon(n, s = 18) { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`; return t.content.firstChild; }
 export const btn = (label, ic, onclick, o = {}) => h('button', { type: 'button', onclick, title: o.title || (o.bare ? label : null), 'aria-label': o.bare ? label : null, class: o.class || 'btn', disabled: o.disabled, id: o.id }, ic && icon(ic, o.size), !o.bare && h('span', {}, label));
-let tt; export function toast(msg, act, ms = 4200) { const t = $('#toast'); t.replaceChildren(h('span', {}, msg), act ? h('button', { onclick: () => { t.classList.remove('on'); act.fn(); } }, act.label) : ''); t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
+// A hint asks for something first, and goes away as soon as the video changes
+export const hint = msg => { toast(msg); $('#toast').dataset.hint = '1'; };
+export const endHint = () => { const t = $('#toast'); if (t.dataset.hint) t.classList.remove('on'); };
+let tt; export function toast(msg, act, ms = 4200) { const t = $('#toast'); delete t.dataset.hint; t.replaceChildren(h('span', {}, msg), act ? h('button', { onclick: () => { t.classList.remove('on'); act.fn(); } }, act.label) : ''); t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 /** Sticky boxes ignore Escape. The key press is stopped too, because a second Escape would close the box anyway. */
 export function modal(title, body, o = {}) {
   dispatchEvent(new Event('dialog'));

@@ -33,7 +33,7 @@ function mediaP() {
     !list.length && btn('Try it with sample clips', 'wand', sampleClips, { class: 'btn wide' }), h('details', {}, h('summary', {}, 'Record'), h('div', { class: 'stack' }, btn('Record your voice', 'mic', recordVoice, { class: 'btn wide' })))];
 }
 import { menu } from './dom.js';
-const addMenu = (r, m) => menu(r.left, r.bottom + 4, [{ label: 'Add to the end', icon: 'plus', fn: () => A.addMedia(m) }, { label: 'Insert at the playhead', icon: 'split', fn: () => A.addMedia(m, S.time) }, { label: 'Put on top (picture in picture)', icon: 'copy', fn: () => A.addOverlay(m) }]);
+const addMenu = (r, m) => menu(r.left, r.bottom + 4, [{ label: 'Add to the end', icon: 'plus', fn: () => A.addMedia(m) }, { label: 'Insert at the red line', icon: 'split', fn: () => A.addMedia(m, S.time) }, { label: 'Put on top (picture in picture)', icon: 'copy', fn: () => A.addOverlay(m) }]);
 
 const SHORT = { 'Hits and booms': 'Hits', 'Pops and clicks': 'Pops', 'Dings and alerts': 'Dings', 'Magic and sparkle': 'Magic', 'Funny and cartoon': 'Funny', 'Animals and monsters': 'Animals', 'Nature and places': 'Nature', 'Doors and things': 'Objects', 'Money and wins': 'Wins', 'Gaming and tech': 'Tech' };
 const snd = { kind: 'music', music: '', fx: '', q: '' }, sndRows = new Map();
