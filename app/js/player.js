@@ -53,7 +53,7 @@ export async function play() {
 let bus;
 async function start() {
   const g = ++gen; if (ac.state !== 'running') { try { await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 500))]); } catch {} if (g !== gen) return; }
-  bus?.disconnect(); bus = ac.createGain(); bus.connect(ac.destination); mixer?.close(); const mx = (mixer = new Mixer()); t0 = S.time; c0 = Infinity; const N = SR / 5; let at = t0, when = 0;
+  bus?.disconnect(); bus = ac.createGain(); bus.connect(ac.destination); mixer?.close(); const mx = (mixer = new Mixer()); mx.raw = () => S.raw; t0 = S.time; c0 = Infinity; const N = SR / 5; let at = t0, when = 0;
   const step = async () => {
     if (g !== gen) return;
     while (when === 0 || when - ac.currentTime < .7) {

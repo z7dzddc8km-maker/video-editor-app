@@ -1,11 +1,11 @@
 // The sound mix. Preview and export share renderAudio(), block by block.
 import { P, media, end, onTrack, transDur, srcTime, hasSound, clamp, poseAt } from './state.js';
-import { AudioReader } from './media.js';
+import { AudioReader, CleanReader } from './media.js';
 export const SR = 48000;
 const GRAIN = 1920, HOP = 960, SEEK = 480;
 
 class Voice { // one clip being read
-  constructor(c) { this.c = c; this.m = media.get(c.media); this.r = new AudioReader(this.m); this.reset(); }
+  constructor(c) { this.c = c; this.m = media.get(c.media); this.r = c.ai && this.m.clean ? new CleanReader(this.m, () => this.c.ai) : new AudioReader(this.m); this.reset(); }
   reset() { this.pos = null; this.k = null; this.f = null; }
   /** Fill L/R with n samples starting at local clip time l0 (seconds). */
   async read(l0, n, L, R) {
@@ -64,9 +64,12 @@ class Denoise { constructor(v, amt) { this.v = v; this.amt = amt; this.pos = nul
     for (let k = 0; k <= NF / 2; k++) { const w = (g[Math.max(0, k - 1)] + 2 * g[k] + g[Math.min(NF / 2, k + 1)]) / 4, q = (NF - k) % NF; re[k] *= w; im[k] *= w; if (q !== k) { re[q] *= w; im[q] *= w; } }
     fft(re, im, true); const s = 1 / NF / 2; for (let i = 0; i < NF; i++) { this.o[0][i] += re[i] * WIN[i] * s; this.o[1][i] += im[i] * WIN[i] * s; } }
 }
+/** Gain that brings a quiet or loud recording to a normal talking level. */
+function lift(m) { if (m.lift) return m.lift; if (!m.scanned) return 1; const s = [...m.rms].filter(v => v > .001).sort((a, b) => a - b), r = s.length ? s[Math.floor(s.length * .85)] : 0; return (m.lift = r ? clamp(.16 / r, 1, 12) : 1); }
 class Enhance { // clearer speech: cut rumble, lift presence, quieten the gaps, even out the level
-  constructor() { this.f = [biquad('hp', 85, .7), biquad('pk', 250, 1, -2.5), biquad('pk', 3400, .9, 4)]; this.z = this.f.map(() => [0, 0, 0, 0]); this.env = 0; this.slow = 0; this.g = 1; }
-  run(L, R, n) {
+  constructor() { this.f = [biquad('hp', 85, .7), biquad('pk', 250, 1, -2.5), biquad('pk', 3400, .9, 4), biquad('hs', 8500, .7, 3)]; this.z = this.f.map(() => [0, 0, 0, 0]); this.env = 0; this.slow = 0; this.g = 1; }
+  run(L, R, n, pre = 1) {
+    if (pre !== 1) for (let i = 0; i < n; i++) { L[i] *= pre; R[i] *= pre; }
     [L, R].forEach((d, ch) => this.f.forEach(([b0, b1, b2, a1, a2], k) => { const z = this.z[k]; let x1 = z[ch * 2], x2 = z[ch * 2 + 1]; for (let i = 0; i < n; i++) { const x = d[i], y = b0 * x + x1; x1 = b1 * x - a1 * y + x2; x2 = b2 * x - a2 * y; d[i] = y; } z[ch * 2] = x1; z[ch * 2 + 1] = x2; }));
     for (let i = 0; i < n; i++) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])); this.env = v > this.env ? this.env + (v - this.env) * .02 : this.env * .9997;
       const e = this.env; let g = e < .012 ? Math.max(.12, Math.pow(e / .012, 1.3)) : e > .18 ? Math.pow(.18 / e, .62) : 1; this.g += (g - this.g) * .003; const q = this.g * 1.75; L[i] *= q; R[i] *= q; }
@@ -81,17 +84,18 @@ export class Mixer {
     for (const tr of P().tracks) {
       if (tr.muted) continue; const list = onTrack(tr.id);
       for (let i = 0; i < list.length; i++) {
-        const c = list[i]; if (!hasSound(c) || (this.only && !this.only(c)) || c.mute || (!c.vol && !c.kf.length)) continue; const m = media.get(c.media); if (!m?.a) continue;
+        let c = list[i]; if (!hasSound(c) || (this.only && !this.only(c)) || c.mute || (!c.vol && !c.kf.length)) continue; const m = media.get(c.media); if (!m?.a) continue;
         const nx = list[i + 1], tail = nx?.trans && Math.abs(nx.start - end(c)) < .02 ? transDur(nx) : 0, head = transDur(c), e = end(c) + tail;
         if (e <= t || c.start >= t1) continue;
         const i0 = Math.max(0, Math.round((c.start - t) * SR)), i1 = Math.min(n, Math.round((e - t) * SR)), len = i1 - i0; if (len <= 0) continue;
-        let v = this.v.get(c.id); const sig = [c.in, c.speed, c.reverse, c.dur, c.curve?.type, c.curve?.a, c.pitch, c.media].join();
+        if (this.raw?.() === c.id) c = { ...c, ai: 0, enhance: false, denoise: 0, eq: null }; // the "before" side of before and after
+        let v = this.v.get(c.id); const sig = [!!(c.ai && m.clean), c.in, c.speed, c.reverse, c.dur, c.curve?.type, c.curve?.a, c.pitch, c.media].join();
         if (!v || v.sig !== sig) { v?.close(); v = new Voice(c); v.sig = sig; v.en = new Enhance(); this.v.set(c.id, v); } v.c = c; live.add(c.id);
         const l0 = t + i0 / SR - c.start, a = new Float32Array(len), b = new Float32Array(len);
         if (c.denoise && m.noise) { if (v.dnA !== c.denoise) { v.dn = new Denoise(v, c.denoise); v.dnA = c.denoise; } } else v.dn = v.dnA = null;
         try { await (v.dn || v).read(Math.max(0, l0), len, a, b); } catch (er) { console.warn('sound', er); continue; }
         if (c.eq && (c.eq.lo || c.eq.mid || c.eq.hi)) { const k = JSON.stringify(c.eq); if (v.eqK !== k) { v.eq = eqOf(c.eq); v.eqK = k; } v.eq.run(a, b, len); }
-        if (c.enhance) v.en.run(a, b, len);
+        if (c.enhance) v.en.run(a, b, len, lift(m));
         const kv = c.kf.length > 0; let kg = 1;
         const fi = c.fadeIn || 0, fo = c.fadeOut || 0, to = c.duck ? [dL, dR] : [L, R]; if (c.duck) anyDuck = true;
         for (let j = 0; j < len; j++) { const l = l0 + j / SR; if (kv && j % 64 === 0) kg = poseAt(c, l).vol; let g = kv ? kg : c.vol;

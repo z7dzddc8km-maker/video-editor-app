@@ -145,4 +145,13 @@ export class AudioReader {
   at(ch, sec) { const x = sec * this.sr - this.base, i = Math.floor(x), d = ch ? this.R : this.L; if (i < 0 || i + 1 >= this.len) return 0; const f = x - i; return d[i] + (d[i + 1] - d[i]) * f; }
   close() { this.it?.return?.().catch?.(() => {}); this.it = null; }
 }
+/** Hook a cleaned copy of the sound onto its file. */
+export async function attachClean(m, blob) { const input = new MB.Input({ source: new MB.BlobSource(blob), formats: MB.ALL_FORMATS }), a = await input.getPrimaryAudioTrack(); m.clean = { a, blob, rate: await a.getSampleRate() }; }
+/** Original and cleaned sound together; `amount()` says how much of the cleaned one to use. */
+export class CleanReader {
+  constructor(m, amount) { this.o = new AudioReader(m); this.c = new AudioReader(m.clean); this.amount = amount; this.k = 1; }
+  async ensure(a, b) { this.k = this.amount(); await Promise.all([this.k < 1 && this.o.ensure(a, b), this.c.ensure(a, b)]); }
+  at(ch, s) { return this.k < 1 ? this.c.at(ch, s) * this.k + this.o.at(ch, s) * (1 - this.k) : this.c.at(ch, s); }
+  close() { this.o.close(); this.c.close(); }
+}
 export { MB };

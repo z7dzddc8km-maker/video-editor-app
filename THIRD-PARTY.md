@@ -11,6 +11,7 @@ Licence texts are in `app/licenses/`.
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | Running the speech model | MIT |
 | [Whisper base](https://huggingface.co/openai/whisper-base), [ONNX build](https://huggingface.co/onnx-community/whisper-base_timestamped) | Speech to text | Apache-2.0 (code MIT) |
 | [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) and its selfie segmenter | Cutting people out of the background | Apache-2.0 |
+| [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet), using the WebAssembly build from [@workadventure/noise-suppression](https://github.com/workadventure/noise-suppression) | AI voice cleaner | MIT or Apache-2.0, build MIT |
 | [Lucide](https://github.com/lucide-icons/lucide) | Icons | ISC |
 
 The only change to the libraries is one import path in `app/lib/aac-encoder.min.mjs`, so that it loads the local Mediabunny file.

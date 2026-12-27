@@ -9,7 +9,7 @@ import { seek, audioCtx, redraw, pause } from './player.js';
 import { setDragging } from './timeline.js';
 import * as A from './actions.js';
 import * as C from './captions.js';
-import { slider, toggle } from './inspector.js';
+import { slider, toggle, showTab } from './inspector.js';
 import { store, keepMedia, saveNow } from './storage.js';
 import { save } from './export.js';
 import { sampleClips } from './sample.js';
@@ -63,7 +63,7 @@ function capture(st) {
   const tick = () => { if (over || rec.state !== 'recording') return; bar.style.width = Math.min(100, level() * 160) + '%'; const s = (performance.now() - t0) / 1000; tm.textContent = fmt(s, 0); S.time = Math.min(at + s, Math.max(duration(), at)); emit('time'); redraw(); requestAnimationFrame(tick); };
   async function finish() {
     if (over) return; over = true; recording = false; st.getTracks().forEach(t => t.stop()); ac?.close().catch(() => {}); d.close(); seek(at); if (!keep) return;
-    try { if (!parts.length) throw new Error('empty'); const n = [...media.values()].filter(m => /^Voiceover /.test(m.name)).length + 1, m = await importFile(new Blob(parts, { type: (rec.mimeType || mime || 'audio/webm').split(';')[0] }), { name: 'Voiceover ' + n, voice: true, linked: true }); keepMedia(m); A.addMedia(m, at); toast('Voiceover added.'); }
+    try { if (!parts.length) throw new Error('empty'); const n = [...media.values()].filter(m => /^Voiceover /.test(m.name)).length + 1, m = await importFile(new Blob(parts, { type: (rec.mimeType || mime || 'audio/webm').split(';')[0] }), { name: 'Voiceover ' + n, voice: true, linked: true }); keepMedia(m); A.addMedia(m, at); toast('Voiceover added.', { label: 'Clean it up with AI', fn: () => { const c = P().clips.find(x => x.media === m.id); if (c) { select(c.id); showTab('sound'); document.querySelector('#insp .voice .btn.main')?.click(); } } }, 12000); }
     catch (e) { console.error(e); toast('The recording came through empty. Check which microphone Windows is using, then try again.', null, 8000); }
   }
   rec.onstop = finish; rec.onerror = finish; st.getAudioTracks()[0].onended = stop; rec.start(250); tick();

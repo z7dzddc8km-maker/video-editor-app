@@ -1,6 +1,7 @@
 // Autosave, version history and backup. Everything lives in this browser unless the person asks for a cloud backup.
 import { S, P, media, on, emit } from './state.js';
 import { luts, parseCube } from './fx.js';
+import { attachClean } from './media.js';
 let dbp; const DB = () => (dbp ||= new Promise((r, j) => { const q = indexedDB.open('offcut', 1); q.onupgradeneeded = () => { const d = q.result; d.createObjectStore('projects', { keyPath: 'id' }); d.createObjectStore('media', { keyPath: 'id' }); d.createObjectStore('versions', { keyPath: 'key' }); d.createObjectStore('kv'); }; q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }));
 const run = async (st, mode, f) => { const d = await DB(); return new Promise((r, j) => { const t = d.transaction(st, mode), q = f(t.objectStore(st)); t.oncomplete = () => r(q?.result); t.onerror = t.onabort = () => j(t.error || q?.error); }); };
 export const store = { get: (s, k) => run(s, 'readonly', o => o.get(k)), all: s => run(s, 'readonly', o => o.getAll()), put: (s, v, k) => run(s, 'readwrite', o => (k === undefined ? o.put(v) : o.put(v, k))), del: (s, k) => run(s, 'readwrite', o => o.delete(k)) };
@@ -25,12 +26,12 @@ export async function keepMedia(m) {
 }
 export async function openProject(json, importFile) {
   const p = typeof json === 'string' ? JSON.parse(json) : json, missing = []; for (const l of p.luts || []) try { parseCube(l.id, l.name, l.text); } catch {} delete p.luts;
-  for (const r of p.media || []) { if (media.has(r.id)) continue; const s = await store.get('media', r.id).catch(() => null); if (s?.blob) try { await importFile(s.blob, { id: r.id, name: r.name, linked: r.linked, music: r.music }); continue; } catch {} if (r.cloud) try { const b = await (await fetch('/_blob/' + r.cloud)).blob(); await importFile(new Blob([b], { type: r.type }), { id: r.id, name: r.name, linked: r.linked, music: r.music }); continue; } catch {} missing.push(r); }
+  for (const r of p.media || []) { if (media.has(r.id)) continue; const s = await store.get('media', r.id).catch(() => null); if (s?.blob) try { await importFile(s.blob, { id: r.id, name: r.name, linked: r.linked, music: r.music }); const cl = await store.get('media', r.id + ':clean').catch(() => null); if (cl?.blob) await attachClean(media.get(r.id), cl.blob).catch(() => {}); continue; } catch {} if (r.cloud) try { const b = await (await fetch('/_blob/' + r.cloud)).blob(); await importFile(new Blob([b], { type: r.type }), { id: r.id, name: r.name, linked: r.linked, music: r.music }); continue; } catch {} missing.push(r); }
   return { project: p, missing };
 }
 export const projects = async () => (await store.all('projects').catch(() => [])).sort((a, b) => b.updated - a.updated);
 export const versions = async () => (await store.all('versions').catch(() => [])).filter(v => v.project === P().id).sort((a, b) => b.at - a.at);
-export async function deleteProject(id) { await store.del('projects', id); for (const v of await store.all('versions')) if (v.project === id) await store.del('versions', v.key); const keep = new Set((await store.all('projects')).flatMap(p => JSON.parse(p.json).media.map(m => m.id))); for (const m of media.keys()) keep.add(m); for (const m of await store.all('media')) if (!keep.has(m.id)) await store.del('media', m.id); }
+export async function deleteProject(id) { await store.del('projects', id); for (const v of await store.all('versions')) if (v.project === id) await store.del('versions', v.key); const keep = new Set((await store.all('projects')).flatMap(p => JSON.parse(p.json).media.map(m => m.id))); for (const m of media.keys()) keep.add(m); for (const m of await store.all('media')) if (!keep.has(m.id.split(':')[0])) await store.del('media', m.id); }
 
 /* ---------- cloud backup, in the person's own private space on this page ---------- */
 const use = async n => { try { return window.claude?.use ? await Promise.race([window.claude.use(n), new Promise(r => setTimeout(() => r(null), 8000))]) : null; } catch { return null; } };

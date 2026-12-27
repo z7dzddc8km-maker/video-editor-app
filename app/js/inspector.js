@@ -3,13 +3,14 @@ import { S, P, media, on, edit, commit, begin, selected, clipById, isTimed, hasS
 import { h, btn, icon, $, toast, busy, pickFiles, modal } from './dom.js';
 import { ADJUST, EFFECTS, LOOKS, TRANSITIONS, luts, parseCube } from './fx.js';
 import { ANIMS, MOTIONS, BLENDS, FONTS, SHAPES, loadFonts, boxOf } from './render.js';
-import { redraw, dropReaders } from './player.js';
+import { redraw, dropReaders, player, play, pause, seek } from './player.js';
 import { learnNoise } from './audio.js';
 import { loadCutout, forgetMasks } from './cutout.js';
 import { analyseShake, follow } from './vision.js';
 import * as A from './actions.js';
 import { setStr, capClips } from './captions.js';
 import { store } from './storage.js';
+import { cleanVoice } from './voice.js';
 
 let syncs = [], tab = 'look', root, sig = ''; export const hooks = {};
 const sel = () => selected(); const one = () => sel()[0];
@@ -28,10 +29,10 @@ const more = (title, ...k) => h('details', { open: opened.has(title), ontoggle: 
 const prop = (k, f) => [() => one()?.[k], (v, key) => each(c => { c[k] = v; f?.(c); }, key)];
 const sub = (o, k, d = 0) => [() => one()?.[o]?.[k] ?? d, (v, key) => each(c => { c[o] = { ...(c[o] || {}), [k]: v }; }, key)];
 
-export function setupInspector(el) { root = el; on('select', build); on('project', () => { sig = ''; build(); }); on('change', () => { const s = sign(); if (s !== sig) build(); else syncs.forEach(f => f()); }); on('time', () => { if (one()?.kf?.length) syncs.forEach(f => f()); }); on('thumb', () => {}); }
+export function setupInspector(el) { root = el; on('select', () => { S.raw = null; build(); }); on('project', () => { sig = ''; build(); }); on('change', () => { const s = sign(); if (s !== sig) build(); else syncs.forEach(f => f()); }); on('time', () => { if (one()?.kf?.length) syncs.forEach(f => f()); }); on('thumb', () => {}); }
 let kind = '', want = '';
 export const showTab = t => { tab = want = t; sig = ''; build(); };
-const sign = () => sel().map(c => [c.id, c.kind, !!c.mute, !!c.key?.on, !!c.mask?.type, !!c.trans, c.shape?.type, !!c.text?.stroke, !!c.text?.box, !!c.text?.hl, c.cap, !!c.lut, !!c.stab, luts.size].join()).join('|') + tab;
+const sign = () => sel().map(c => [c.id, c.kind, !!c.mute, !!c.key?.on, !!c.mask?.type, !!c.trans, c.shape?.type, !!c.text?.stroke, !!c.text?.box, !!c.text?.hl, c.cap, !!c.lut, !!c.stab, !!c.ai, luts.size].join()).join('|') + tab;
 function build() {
   const s = sel(); document.body.classList.toggle('sel', s.length > 0); sig = sign(); syncs = []; const y = root.scrollTop;
   if (!s.length) { root.replaceChildren(...blank()); return; }
@@ -80,12 +81,31 @@ function colourTab(c) {
     more('Colour file (LUT)', luts.size > 0 && choose('LUT', { '': 'None', ...Object.fromEntries([...luts.values()].map(l => [l.id, l.name])) }, () => one()?.lut || '', v => each(x => { x.lut = v || null; })), c.lut && slider('Strength', () => one()?.lutAmt ?? 1, (v, k) => each(x => { x.lutAmt = v; }, k), 0, 1, .01, { k: 100 }), btn('Load a .cube file', 'folder', async () => { const [f] = await pickFiles('.cube'); if (!f) return; try { const l = parseCube(uid(), f.name.replace(/\.cube$/i, ''), await f.text()); store.put('kv', [...luts.values()].map(({ id, name, text }) => ({ id, name, text })), 'luts').catch(() => {}); each(x => { x.lut = l.id; }); } catch (e) { toast(e.message); } }, { class: 'btn wide' })),
     more('Effects', EFFECTS.map(([k, l]) => slider(l, ...sub('fx', k), 0, 1, .01, { k: 100, def: 0 })))];
 }
+/* ---------- hearing sound changes ---------- */
+let hearing = 0, hearEnd = 0;
+/** Play a few seconds of this clip, so that a change is heard straight away. */
+export function hear(c = one(), secs = 5) {
+  if (!c) return; clearTimeout(hearing); hearing = setTimeout(() => {
+    const k = clipById(c.id); if (!k) return; const out = S.time < k.start || S.time > end(k) - .4; if (out) seek(k.start); if (player.playing && !hearEnd) return; // already listening
+    const from = S.time; hearEnd = Math.min(end(k) - .05, from + secs); if (!player.playing) play();
+    const stop = () => { if (!hearEnd) return; if (!player.playing) { hearEnd = 0; return; } if (S.time >= hearEnd || S.time < from - .1) { hearEnd = 0; pause(); seek(from); return; } requestAnimationFrame(stop); }; setTimeout(stop, 150);
+  }, 300);
+}
+const heard = (k, f) => { const [g, set] = prop(k, f); return [g, (v, key) => { set(v, key); hear(); }]; };
+const heardEq = k => { const [g, set] = sub('eq', k); return [g, (v, key) => { set(v, key); hear(); }]; };
+function voiceBox(c) {
+  const on = !!c.ai, compare = raw => { S.raw = raw ? c.id : null; if (player.playing) seek(S.time); hear(c, 8); sync(); };
+  const b1 = h('button', { type: 'button', onclick: () => compare(true) }, 'Before'), b2 = h('button', { type: 'button', onclick: () => compare(false) }, 'After'), sync = () => { b1.setAttribute('aria-pressed', S.raw === c.id); b2.setAttribute('aria-pressed', S.raw !== c.id); }; sync();
+  return h('div', { class: 'voice' }, h('h3', {}, 'AI voice cleaner'), !on && h('p', { class: 'note' }, 'Takes out fans, traffic, hiss and room noise, then makes your voice clear and even.'),
+    on ? [h('div', { class: 'seg', role: 'group', 'aria-label': 'Listen to' }, b1, b2), slider('Strength', () => one()?.ai || 0, (v, k) => { each(x => { x.ai = Math.max(.01, v); }, k); hear(); }, 0, 1, .05, { k: 100, unit: '%', def: 1 }), btn('Turn off', 'reset', () => { S.raw = null; each(x => { x.ai = 0; x.enhance = false; }); hear(); }, { class: 'btn wide' })]
+      : btn('Clean up my voice', 'wand', async () => { pause(); if (await cleanVoice(sel())) { S.raw = null; sig = ''; build(); toast('Voice cleaned. Switch between Before and After to hear the difference.', null, 7000); hear(clipById(c.id), 8); } }, { class: 'btn main wide' }));
+}
 function soundTab(c, s) {
-  const dn = async (v, k) => { const go = async x => { const m = media.get(x.media); if (!m.noise) { const B = busy('Learning the noise', 'Listening for the hiss between words…'); try { await m.ready; await learnNoise(m); } finally { B.close(); } } }; if (v) for (const x of sel()) await go(x); each(x => { x.denoise = v; }, k); };
-  return [c.mute && h('p', { class: 'note' }, 'This clip is muted.'), slider('Volume', () => { const x = one(); return x && (x.kf.length ? poseAt(x, S.time - x.start).vol : x.vol); }, (v, k) => each(x => setPose(x, { vol: v }), k), 0, 3, .01, { k: 100, unit: '%', def: 1, max: 6 }), toggle('Mute', ...prop('mute')), slider('Fade in', () => one()?.fadeIn || 0, (v, k) => each(x => { x.fadeIn = Math.min(v, x.dur); }, k), 0, 5, .1, { unit: ' s', def: 0 }), slider('Fade out', () => one()?.fadeOut || 0, (v, k) => each(x => { x.fadeOut = Math.min(v, x.dur); }, k), 0, 5, .1, { unit: ' s', def: 0 }),
-    toggle('Lower under talking', ...prop('duck'), 'For music: dips when someone speaks'), toggle('Clearer voice', ...prop('enhance'), 'Evens out and sharpens speech'), slider('Remove noise', () => one()?.denoise || 0, dn, 0, 1, .05, { k: 100, unit: '%', def: 0 }),
+  const dn = async (v, k) => { const go = async x => { const m = media.get(x.media); if (!m.noise) { const B = busy('Learning the noise', 'Listening for the hiss between words…'); try { await m.ready; await learnNoise(m); } finally { B.close(); } } }; if (v) for (const x of sel()) await go(x); each(x => { x.denoise = v; }, k); hear(); };
+  return [c.mute && h('p', { class: 'note' }, 'This clip is muted.'), !c.mute && !media.get(c.media)?.music && voiceBox(c), slider('Volume', () => { const x = one(); return x && (x.kf.length ? poseAt(x, S.time - x.start).vol : x.vol); }, (v, k) => each(x => setPose(x, { vol: v }), k), 0, 3, .01, { k: 100, unit: '%', def: 1, max: 6 }), toggle('Mute', ...prop('mute')), slider('Fade in', () => one()?.fadeIn || 0, (v, k) => each(x => { x.fadeIn = Math.min(v, x.dur); }, k), 0, 5, .1, { unit: ' s', def: 0 }), slider('Fade out', () => one()?.fadeOut || 0, (v, k) => each(x => { x.fadeOut = Math.min(v, x.dur); }, k), 0, 5, .1, { unit: ' s', def: 0 }),
+    toggle('Lower under talking', ...prop('duck'), 'For music: dips when someone speaks'), toggle('Clearer voice', ...heard('enhance'), 'Evens out and sharpens speech'), !c.ai && slider('Remove steady hiss', () => one()?.denoise || 0, dn, 0, 1, .05, { k: 100, unit: '%', def: 0 }),
     h('div', { class: 'row' }, btn('Even out volume', 'vol', () => A.normalise(sel())), c.kind === 'audio' && btn('Find beats', 'audio', () => A.findBeats(one()))), c.kind === 'video' && btn('Separate the sound', 'detach', A.detach, { class: 'btn wide' }), btn('Cut out silences', 'wand', () => hooks.silence(sel()), { class: 'btn wide' }), kfBtn(),
-    more('Equaliser', slider('Bass', ...sub('eq', 'lo'), -15, 15, .5, { unit: ' dB', def: 0 }), slider('Middle', ...sub('eq', 'mid'), -15, 15, .5, { unit: ' dB', def: 0 }), slider('Treble', ...sub('eq', 'hi'), -15, 15, .5, { unit: ' dB', def: 0 }))];
+    more('Equaliser', slider('Bass', ...heardEq('lo'), -15, 15, .5, { unit: ' dB', def: 0 }), slider('Middle', ...heardEq('mid'), -15, 15, .5, { unit: ' dB', def: 0 }), slider('Treble', ...heardEq('hi'), -15, 15, .5, { unit: ' dB', def: 0 }))];
 }
 function speedTab(c) {
   const sp = v => each(x => setSpeed(x, clamp(v, .1, 16)));

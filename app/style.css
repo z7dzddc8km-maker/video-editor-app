@@ -147,3 +147,5 @@ kbd{font:inherit;font-size:13px;color:var(--dim)}
 
 /* Short windows, such as a laptop with the browser's bars showing */
 @media(max-height:820px) and (min-width:721px){:root{--tl:212px}#rail{gap:0;overflow:hidden}#rail button{flex:1 1 0;min-height:0;height:auto;padding:2px 0;gap:1px;font-size:12px;line-height:14px}#rail button svg{width:16px;height:16px}#empty h1{font-size:28px}}
+
+.voice{background:var(--desk);border-radius:8px;padding:12px;margin-bottom:12px;display:grid;gap:8px}#insp .voice h3,.voice p{margin:0}
