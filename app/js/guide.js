@@ -31,5 +31,5 @@ const check = () => { if (box && !wait && TIPS[n].done?.(was)) wait = setTimeout
 export async function startGuide(again) { if (box || !P().clips.length) return; if (!again && await store.get('kv', 'guide').catch(() => false)) return; if (!box && P().clips.length) go(0); }
 export function setupGuide() {
   on('time', check); on('change', () => { if (box && !P().clips.length) return stop(); check(); setTimeout(place, 50); }); on('first', () => setTimeout(startGuide, 500));
-  addEventListener('resize', () => setTimeout(place, 50)); addEventListener('dialog', () => box && (n === TIPS.length - 1 ? stop() : box.remove(), box = null)); addEventListener('keydown', e => { if (e.key === 'Escape' && box) stop(); });
+  addEventListener('resize', () => setTimeout(place, 50)); addEventListener('pointerdown', e => box && e.target.closest?.('#panel,#rail,#insp') && stop(), true); // busy with something else addEventListener('dialog', () => box && (n === TIPS.length - 1 ? stop() : box.remove(), box = null)); addEventListener('keydown', e => { if (e.key === 'Escape' && box) stop(); });
 }

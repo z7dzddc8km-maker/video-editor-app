@@ -1,4 +1,5 @@
 // What the buttons do. Each action is one undo step.
+import { getBrand, placeLogo } from './brand.js';
 import { S, P, media, uid, begin, commit, edit, select, selected, clipById, trackById, onTrack, mainClips, main, end, duration, baseClip, clipFromMedia, addToMain, addOver, splitClip, removeClips, pack, untangle, tidyTracks, isTimed, isVisual, hasSound, srcTime, freeTrack, cutRanges, trimClip, poseAt, clamp, emit, setPose } from './state.js';
 import { importFile, makeProxy, canvas } from './media.js';
 import { keepMedia } from './storage.js';
@@ -89,9 +90,11 @@ export const STYLES = [
   { id: 'calm', name: 'Slow and calm', note: 'Soft teal, ripples, peaceful music', look: 'teal', trans: ['ripple', 0.9], title: 'clean', music: 'm-quiet-village-4', motion: ['drift', 'out'], face: ['#5fa8a0', '#27566b'] },
   { id: 'comic', name: 'Comic book', note: 'Loud colour, page tears, cheeky music', look: 'vivid', trans: ['tear', 0.5], title: 'comic', music: 'm-eat', motion: ['in', 'right'], face: ['#ffcf33', '#2f6fe4'] },
 ];
+/** The look, transitions and title of a style. Call inside an edit. */
+export function dress(st, title = P().name) { const l = mainClips(); P().clips = P().clips.filter(c => !c.styled); if (st.size) resize(...st.size); let k = 0; for (const [i, c] of l.entries()) { c.look = st.look; c.lookAmt = .85; c.fx = { ...(st.fx || {}) }; c.trans = i ? { type: st.trans[0], dur: st.trans[1] } : null; if (c.kind === 'image' || c.dur > 1) c.motion = c.kind === 'image' && st.motion.length ? st.motion[k++ % st.motion.length] : ''; } const T = TEXTS.find(t => t.id === st.title), t = baseClip('text', { styled: true, dur: Math.min(3.2, duration()), text: textStyle({ ...T.t, str: T.t.caps ? title.toUpperCase() : title }), x: T.x || 0, y: T.y || 0, animIn: { type: T.in, dur: .7 }, animOut: { type: 'fade', dur: .4 } }); addOver(t, .2); tidyTracks(); return t; }
 export async function applyStyle(st) {
-  const l = mainClips(); if (!l.length) return toast('Add some clips first, then pick a style.');
-  edit(() => { P().clips = P().clips.filter(c => !c.styled); if (st.size) resize(...st.size); let k = 0; for (const [i, c] of l.entries()) { c.look = st.look; c.lookAmt = .85; c.fx = { ...(st.fx || {}) }; c.trans = i ? { type: st.trans[0], dur: st.trans[1] } : null; if (c.kind === 'image' || c.dur > 1) c.motion = c.kind === 'image' && st.motion.length ? st.motion[k++ % st.motion.length] : ''; } const T = TEXTS.find(t => t.id === st.title), t = baseClip('text', { styled: true, dur: Math.min(3.2, duration()), text: textStyle({ ...T.t, str: T.t.caps ? P().name.toUpperCase() : P().name }), x: T.x || 0, y: T.y || 0, animIn: { type: T.in, dur: .7 }, animOut: { type: 'fade', dur: .4 } }); addOver(t, .2); tidyTracks(); });
+  if (!mainClips().length) return toast('Add some clips first, then pick a style.');
+  edit(() => dress(st));
   await loadFonts(); redraw(); if (!P().clips.some(c => c.kind === 'audio' && media.get(c.media)?.music && !c.styled)) { select([]); try { await addSound(st.music, 0); } catch (e) { toast(e.message); } const id = selected()[0]?.media; if (id) { for (const c of P().clips) if (c.media === id) c.styled = true; commit(); } } select([]); seek(0); toast(`Applied “${st.name}”. Undo if it isn’t right.`);
 }
-export function resize(w, h) { const p = P(), was = p.w / p.h; p.w = w; p.h = h; p.sized = true; if (Math.abs(was - w / h) > .05) for (const c of p.clips) if ((c.kind === 'video' || c.kind === 'image') && c.track === main().id && !c.bgBlur) c.fit = 'fill'; }
+export function resize(w, h) { const p = P(), was = p.w / p.h; p.w = w; p.h = h; p.sized = true; if (Math.abs(was - w / h) > .05) for (const c of p.clips) if ((c.kind === 'video' || c.kind === 'image') && c.track === main().id && !c.bgBlur) c.fit = 'fill'; const logo = p.clips.find(c => c.brand); if (logo && getBrand() && media.get(logo.media)) placeLogo(media.get(logo.media)); }

@@ -23,3 +23,7 @@ export function cutMask(id, img, exact) {
   k.img = img; k.at = performance.now(); return k.cv;
 }
 export const forgetMasks = () => masks.clear();
+/** How much of the person is in each column and row of this picture, 0..1. Null when nobody is there. */
+export function personIn(img) {
+  let out = null; seg.segment(img, res => { const m = res.confidenceMasks.at(-1), w = m.width, h = m.height, d = m.getAsFloat32Array(), cols = new Float32Array(w), rows = new Float32Array(h); let n = 0; for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (d[i] > .5) { cols[x]++; rows[y]++; n++; } if (n > w * h * .006) out = { cols, rows, amount: n / (w * h) }; }); return out;
+}

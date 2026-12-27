@@ -1,4 +1,5 @@
 // The right-hand settings for whatever is selected.
+import { followMe } from './reframe.js';
 import { S, P, media, on, edit, commit, begin, selected, clipById, isTimed, hasSound, poseAt, setPose, toggleKf, kfNear, setSpeed, CURVES, prevAdjacent, pack, clamp, end, uid, main, trackById, untangle } from './state.js';
 import { h, btn, icon, $, toast, busy, pickFiles, modal } from './dom.js';
 import { ADJUST, EFFECTS, LOOKS, TRANSITIONS, luts, parseCube } from './fx.js';
@@ -55,6 +56,7 @@ function lookTab(c, s) {
     c.kind === 'shape' && (hide ? [seg('Style', { hideblur: 'Blur', hidepixel: 'Mosaic' }, () => one()?.shape.type, v => each(x => { x.shape = { ...x.shape, type: v }; })), seg('Outline', { true: 'Oval', false: 'Box' }, () => !!one()?.shape.oval, v => each(x => { x.shape = { ...x.shape, oval: v === 'true' }; })), slider('Strength', ...sub('shape', 'amt', .6), .05, 1, .01, { k: 100 })] : [colour('Fill', ...sub('shape', 'fill', '#ffffff')), colour('Outline', ...sub('shape', 'stroke', '#000000')), slider('Outline width', ...sub('shape', 'strokeW', 0), 0, 20, .5)]),
     c.kind === 'shape' && [slider('Width', ...sub('shape', 'w', 1), .1, 6, .05), slider('Height', ...sub('shape', 'h', 1), .1, 6, .05)],
     pic && seg('Fit', { fit: 'Fit inside', fill: 'Fill frame' }, () => one()?.fit, v => each(x => { x.fit = v; x.bgBlur = false; })),
+    pic && !c.brand && c.track === main().id && btn('Keep the person in view', 'person', () => followMe(s.map(x => x.id)), { class: 'btn wide', title: 'For tall or square videos: the picture moves so the person is never cut off' }),
     poseS('Size', 'scale', .05, 4, .01, { k: 100, unit: '%', def: 1, max: 20 }),
     pic && h('div', { class: 'row' }, btn('Flip', 'flipv', () => each(x => { x.flipH = !x.flipH; })), btn('Flip up', 'flip', () => each(x => { x.flipV = !x.flipV; })), btn('Reset', 'reset', () => each(x => Object.assign(x, { x: 0, y: 0, scale: 1, rot: 0, op: 1, kf: [], flipH: false, flipV: false, crop: null })))),
     pic && toggle('Blurred background', () => one()?.bgBlur, v => each(x => { x.bgBlur = v; if (v) x.fit = 'fit'; }), 'Fills empty bars with a soft copy'),

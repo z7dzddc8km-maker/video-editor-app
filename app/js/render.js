@@ -143,6 +143,9 @@ function drawText(g, c, W, H, l, typed, b) {
   g.letterSpacing = '0px';
 }
 
+/** Text on a picture that is not part of the video, such as a cover. */
+export function paintText(g, c, W, H) { const b = textBox(c, W, H); g.setTransform(1, 0, 0, 1, W / 2 + c.x * W, H / 2 + c.y * H); g.rotate(c.rot * Math.PI / 180); drawText(g, c, W, H, 1e6, 1, b); g.setTransform(1, 0, 0, 1, 0, 0); return b; }
+
 /* ---------- shapes ---------- */
 export const SHAPES = { rect: 'Rectangle', round: 'Rounded box', circle: 'Circle', ring: 'Ring', arrow: 'Arrow', line: 'Line', star: 'Star', heart: 'Heart', bubble: 'Speech bubble', burst: 'Burst', check: 'Tick', cross: 'Cross' };
 export function shapePath(g, type, w, h) {

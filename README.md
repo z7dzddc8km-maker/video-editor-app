@@ -34,6 +34,9 @@ There is no build step. `app/js` is plain JavaScript modules.
 | `js/library.js`, `sounds/` | The recorded songs and sound effects. Written by `tools/sounds.mjs`, which holds the list |
 | `js/voice.js`, `ai/voice-worker.js` | AI voice cleaner |
 | `js/captions.js`, `js/cutout.js`, `js/vision.js` | Captions, background removal, steadying and tracking |
+| `js/script.js` | Edit by reading: cut words, sentences and "ums" |
+| `js/reframe.js` | Keeps the person in view in tall and square videos |
+| `js/maker.js`, `js/brand.js`, `js/cover.js` | Quick video, saved brand, thumbnail maker |
 | `js/export.js`, `js/storage.js` | Writing video files, autosave, versions, backup |
 | `ai/`, `lib/` | Models and libraries |
 | `../tools/` | Scripts that generate `transitions.js`, `icons.js` and the model files |

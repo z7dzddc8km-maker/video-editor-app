@@ -158,3 +158,18 @@ kbd{font:inherit;font-size:13px;color:var(--dim)}
 @media(max-height:820px) and (min-width:721px){:root{--tl:212px}#rail{gap:0;overflow:hidden}#rail button{flex:1 1 0;min-height:0;height:auto;padding:2px 0;gap:1px;font-size:12px;line-height:14px}#rail button svg{width:16px;height:16px}#empty h1{font-size:28px}}
 
 .voice{background:var(--desk);border-radius:8px;padding:12px;margin-bottom:12px;display:grid;gap:8px}#insp .voice h3,.voice p{margin:0}
+
+.script{outline-offset:4px;line-height:1.75;cursor:text;touch-action:pan-y}.script p{margin:0 0 12px}.script span{padding:2px 1px;border-radius:4px}.script span:hover{background:var(--lift)}
+.script .um{text-decoration:underline wavy #e8b04a 1.5px;text-underline-offset:4px}.script .gap{color:var(--dim);font-size:13px;border:1px dashed var(--line);padding:1px 6px;white-space:nowrap}.script .now{background:#4a5059}.script .on{background:var(--ink)!important;color:#1d1f22}
+.stamp{display:block;color:var(--dim);font-size:13px;line-height:18px}.scriptbar{position:sticky;bottom:-6px;z-index:2;display:flex;align-items:center;gap:6px;background:var(--lift);border-radius:9px;padding:6px 6px 6px 10px;margin-bottom:10px;box-shadow:0 6px 18px rgba(0,0,0,.35)}.scriptbar[hidden]{display:none}.scriptbar .btn:not(.main){background:none}
+
+/* quick video, brand and thumbnail dialogs */
+#panel .btn.wide+.btn.wide{margin-top:8px}.link{color:inherit;text-decoration:underline;text-underline-offset:3px}
+dialog.maker,dialog.cover{width:min(980px,calc(100vw - 24px));max-width:none}.f.two .seg{min-width:0}
+.makebox{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px}.picks{grid-template-columns:repeat(3,minmax(0,1fr));max-height:44vh;overflow:auto;padding:3px;margin-bottom:10px}
+.picks .tile{position:relative;opacity:.5}.picks .tile[aria-pressed=true]{opacity:1;outline:2px solid var(--ink)}
+.coverbox{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}.coverpic{display:grid;place-items:center}.coverpic canvas{max-width:100%;max-height:60vh;border-radius:8px;cursor:move;touch-action:none}.coverbox textarea{resize:vertical}
+.acts .grow{align-self:center;margin-right:auto}
+.brandtop{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center}.logoface{height:96px;border-radius:8px;display:grid;place-items:center;padding:8px;background:repeating-conic-gradient(#3a3e45 0 25%,#444951 0 50%) 0 0/20px 20px}.logoface img{max-width:100%;max-height:80px}
+.brandsee{display:flex;gap:14px;align-items:center;justify-content:center;background:#565d67;border-radius:8px;padding:16px;font-size:28px}.brandsee b{padding:2px 10px;border-radius:5px}.brandsee i{width:30px;height:30px;border-radius:7px}
+@media(max-width:760px){.makebox,.coverbox{grid-template-columns:minmax(0,1fr);gap:14px}.picks{max-height:24vh}.coverpic canvas{max-height:34vh}}
