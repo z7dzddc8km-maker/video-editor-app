@@ -12,8 +12,8 @@ async function speech(onProgress) { // timeline sound without music, 16 kHz mono
   try { for (let s = 0; s < d; s++) { const [L, R] = await mx.render(s, SR); for (let i = 0; i < 16000; i++) { const k = i * 3, v = ((L[k] + L[k + 1] + L[k + 2]) + (R[k] + R[k + 1] + R[k + 2])) / 6; const o = s * 16000 + i; if (o < n) out[o] = v; } if (s % 10 === 0) onProgress(s / d); } } finally { mx.close(); }
   let pk = 0; for (const v of out) pk = Math.max(pk, Math.abs(v)); if (pk < .005) return null; if (pk < .5) for (let i = 0; i < n; i++) out[i] *= .5 / pk; return out;
 }
-export async function transcribe({ language, translate }, say, signal) {
-  say(.01, 'Reading the sound…'); const audio = await speech(f => say(f * .08, 'Reading the sound…')); if (!audio) throw new Error('No speech to caption yet. Add a video with talking, or record a voiceover.');
+export async function transcribe({ language, translate, audio: given }, say, signal) {
+  say(.01, 'Reading the sound…'); const audio = given || await speech(f => say(f * .08, 'Reading the sound…')); if (!audio) throw new Error('No speech to caption yet. Add a video with talking, or record a voiceover.');
   worker ||= new Worker(new URL('../ai/captions-worker.js', import.meta.url), { type: 'module' }); const words = [], t0 = performance.now(); let began = 0;
   return await new Promise((res, rej) => {
     signal.addEventListener('abort', () => { worker.terminate(); worker = null; rej(new DOMException('Stopped', 'AbortError')); });

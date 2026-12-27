@@ -33,6 +33,7 @@ There is no build step. `app/js` is plain JavaScript modules.
 | `js/guide.js` | The four first-time tips |
 | `js/library.js`, `sounds/` | The recorded songs and sound effects. Written by `tools/sounds.mjs`, which holds the list |
 | `js/voice.js`, `ai/voice-worker.js` | AI voice cleaner |
+| `js/speak.js`, `ai/speak-worker.js` | AI voices. The model is packed by `tools/pack-speak.py` |
 | `js/captions.js`, `js/cutout.js`, `js/vision.js` | Captions, background removal, steadying and tracking |
 | `js/script.js` | Edit by reading: cut words, sentences and "ums" |
 | `js/reframe.js` | Keeps the person in view in tall and square videos |

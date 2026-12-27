@@ -11,6 +11,7 @@ import * as A from './actions.js';
 import * as C from './captions.js';
 import { scriptP, setupScript, closeScript, remember } from './script.js';
 import { brandP, loadBrand } from './brand.js';
+import { speakDialog } from './speak.js';
 import { quickVideo } from './maker.js';
 import { slider, toggle, showTab } from './inspector.js';
 import { store, keepMedia, saveNow } from './storage.js';
@@ -63,7 +64,7 @@ function audioP() {
     list.replaceChildren(...(out.length ? out.flatMap(([g, l]) => [h('h3', {}, g), ...l.map(x => row(x, music))]) : [h('p', { class: 'note', style: { margin: '14px 0' } }, `Nothing here matches “${snd.q.trim()}”.`)])); showPreview(previewing());
   };
   fill();
-  return [h('h2', {}, 'Sound'), h('div', { class: 'stack' }, btn('Record your voice', 'mic', recordVoice, { class: 'btn main wide' }), btn('Add a sound file', 'folder', async () => { const f = await pickFiles('audio/*,video/*,.m4a,.mp3,.wav', true); if (f.length) A.addFiles(f); }, { class: 'btn wide' })),
+  return [h('h2', {}, 'Sound'), h('div', { class: 'stack' }, btn('Record your voice', 'mic', recordVoice, { class: 'btn main wide' }), btn('AI voice', 'person', speakDialog, { class: 'btn wide', title: 'Type something, or record yourself, and an AI voice says it' }), btn('Add a sound file', 'folder', async () => { const f = await pickFiles('audio/*,video/*,.m4a,.mp3,.wav', true); if (f.length) A.addFiles(f); }, { class: 'btn wide' })),
     h('div', { class: 'stack sndtop' }, kinds, find, chips), list, h('p', { class: 'note', style: { 'margin-top': '14px' } }, 'All free to use in your videos, with no credit needed. Music gets quieter when someone talks.')];
 }
 let recording = false;
@@ -78,7 +79,7 @@ export async function recordVoice() {
   try { capture(st); } catch (e) { console.error(e); st.getTracks().forEach(t => t.stop()); recording = false; document.querySelector('dialog.rec')?.close(); noMic(e); }
 }
 /** The microphone can't be used here: say why, and give a way that does work. */
-function noMic(e) {
+export function noMic(e) {
   const none = e?.name === 'NotFoundError', d = modal(none ? 'No microphone found' : 'This window can’t use your microphone', [h('p', {}, none ? 'Plug in a microphone or headset, then try again.' : e?.name === 'NotReadableError' ? 'Another program is using it. Close that program, then try again.' : 'The Claude desktop app and some browsers don’t let this page listen. Open the same link in Chrome or Edge and choose Allow when it asks.'), h('p', {}, 'Or record with Sound Recorder on Windows, or any voice recorder, and add the file here.'), h('div', { class: 'acts' }, btn('Try again', 'mic', () => { d.close(); recordVoice(); }), btn('Add a recording', 'folder', async () => { const f = await pickFiles('audio/*,.m4a,.mp3,.wav'); if (f.length) { d.close(); A.addFiles(f); } }, { class: 'btn main' }))]);
 }
 function capture(st) {
